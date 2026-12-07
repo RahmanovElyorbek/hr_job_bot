@@ -15,10 +15,12 @@ BLOCK0_AGE_REJECT = {"16 dan kichik"}
 MINOR_AGE_RANGE = "16–17"
 MINOR_SHIFT_LABEL = "2-smena (16:00–23:59)"
 
-BLOCK0_BRANCH_OPTIONS = ["Haqqulobod", "To'rtko'l", "Ikkalasi ham"]
+BLOCK0_BRANCH_OPTIONS = ["Haqqulobod", "To'rtko'l", "Norinkapa", "Farqi yo'q"]
 
 BLOCK0_SHIFT_OPTIONS = ["Ha", "Yo'q"]
 BLOCK0_SHIFT_REJECT = {"Yo'q"}
+
+BLOCK0_WORK_SHIFT_OPTIONS = ["1-smena (ertalabki)", "2-smena (kechki)", "Farqi yo'q"]
 
 BLOCK0_START_DATE_OPTIONS = ["Ertagayoq", "1 hafta ichida", "2 hafta+"]
 

@@ -17,6 +17,7 @@ from questions import (
     BLOCK0_SHIFT_OPTIONS,
     BLOCK0_SHIFT_REJECT,
     BLOCK0_START_DATE_OPTIONS,
+    BLOCK0_WORK_SHIFT_OPTIONS,
     MINOR_AGE_RANGE,
     MINOR_SHIFT_LABEL,
     POSITIONS,
@@ -120,7 +121,7 @@ async def filter_branch(callback: CallbackQuery, state: FSMContext):
 
     data = await state.get_data()
     if data.get("age_range") == MINOR_AGE_RANGE:
-        await state.update_data(shift_ok=MINOR_SHIFT_LABEL)
+        await state.update_data(shift_ok=MINOR_SHIFT_LABEL, work_shift="2-smena (kechki)")
         await callback.message.answer(
             f"⚠️ Siz 16-17 yoshdasiz. Qonunchilikka ko'ra, siz faqat {MINOR_SHIFT_LABEL} "
             "smenasida ishlashingiz mumkin. Arizangiz shu smena uchun qabul qilinadi."
@@ -150,6 +151,20 @@ async def filter_shift(callback: CallbackQuery, state: FSMContext):
         return
 
     await state.update_data(shift_ok=value)
+    await callback.message.answer(
+        "Qaysi smenada ishlashni xohlaysiz?",
+        reply_markup=_options_keyboard("b0workshift", BLOCK0_WORK_SHIFT_OPTIONS),
+    )
+    await state.set_state(Interview.filter_work_shift)
+
+
+@router.callback_query(Interview.filter_work_shift, F.data.startswith("b0workshift:"))
+async def filter_work_shift(callback: CallbackQuery, state: FSMContext):
+    value = callback.data.split(":", 1)[1]
+    await callback.answer()
+    await callback.message.edit_reply_markup(reply_markup=None)
+
+    await state.update_data(work_shift=value)
     await callback.message.answer(
         "Qachondan ishni boshlay olasiz?",
         reply_markup=_options_keyboard("b0start", BLOCK0_START_DATE_OPTIONS),

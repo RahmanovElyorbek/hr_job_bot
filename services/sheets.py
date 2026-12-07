@@ -36,6 +36,7 @@ HEADERS = [
     "G1", "G2", "G3", "G4", "G5",
     "address",
     "asked_questions",
+    "work_shift",
 ]
 
 _worksheet = None

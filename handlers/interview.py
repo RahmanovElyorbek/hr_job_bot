@@ -326,6 +326,7 @@ async def _process_application(bot, candidate: dict):
         "branch": candidate.get("branch", ""),
         "age_range": candidate.get("age_range", ""),
         "shift_ok": candidate.get("shift_ok", ""),
+        "work_shift": candidate.get("work_shift", ""),
         "start_date": candidate.get("start_date", ""),
         **{q["id"]: answers.get(q["id"], "") for q in BLOCK1_QUESTIONS},
         **{q["id"]: answers.get(q["id"], "") for pos_qs in SITUATIONS.values() for q in pos_qs},

@@ -52,7 +52,7 @@ def _recipients_for(branch: str) -> list[int]:
         return list(ADMIN_IDS)
     if branch == "To'rtko'l" and TORTKOL_MANAGER_ID:
         return [TORTKOL_MANAGER_ID]
-    if branch == "Ikkalasi ham":
+    if branch == "Farqi yo'q":
         recipients = list(ADMIN_IDS)
         if TORTKOL_MANAGER_ID:
             recipients.append(TORTKOL_MANAGER_ID)
@@ -78,6 +78,7 @@ def _build_summary_text(row_number, candidate: dict, ai_result: dict | None) -> 
         f"👤 {candidate['full_name']} | 📱 {contact}",
         f"🏠 Manzil: {candidate.get('address', '-')}",
         f"💼 Lavozim: {position_label} | 🏪 Filial: {candidate.get('branch', '-')}",
+        f"🕐 Smena: {candidate.get('work_shift', '-')}",
         f"📅 Boshlashi mumkin: {candidate.get('start_date', '-')}",
     ]
 
@@ -382,6 +383,8 @@ def _row_to_candidate(row: dict) -> dict:
         "phone": row.get("phone", ""),
         "address": row.get("address", ""),
         "branch": row.get("branch", ""),
+        "age_range": row.get("age_range", ""),
+        "work_shift": row.get("work_shift", ""),
         "start_date": row.get("start_date", ""),
         "telegram_id": row.get("telegram_id", ""),
     }

@@ -8,6 +8,7 @@ class Interview(StatesGroup):
     filter_age = State()
     filter_branch = State()
     filter_shift = State()
+    filter_work_shift = State()
     filter_start_date = State()
 
     # Lavozim va aloqa
