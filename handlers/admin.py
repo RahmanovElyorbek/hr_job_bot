@@ -540,14 +540,27 @@ MANAGER_ALLOWED_BRANCHES = {
     NORINKAPA_MANAGER_ID: {"Norinkapa", "Farqi yo'q"},
 }
 
+# Vaqtincha (2026-12-09 va 2026-12-10): ko'p eski nomzodlar aslida Norinkapa
+# uchun topshirgan bo'lsa-da, Sheets'da "Haqqulobod" deb belgilangan, shuning
+# uchun /resend'dagi filial-cheklovi shu ikki kunga olib tashlangan — filial
+# rahbari o'ziga istalgan qatorni ko'ra oladi. 2026-12-11 dan avtomatik qaytadi.
+RESEND_BRANCH_RESTRICTION_LIFTED_UNTIL = date(2026, 12, 10)
+
+
+def _resend_branch_restriction_active() -> bool:
+    return date.today() > RESEND_BRANCH_RESTRICTION_LIFTED_UNTIL
+
 
 @router.message(Command("resend"))
 async def resend_command(message: Message, command: CommandObject):
     user_id = message.from_user.id
-    if user_id in ADMIN_IDS:
+    is_admin = user_id in ADMIN_IDS
+    if is_admin:
         allowed_branches = None  # cheklovsiz, barcha qatorlarni ko'ra oladi
     elif user_id in MANAGER_ALLOWED_BRANCHES:
-        allowed_branches = MANAGER_ALLOWED_BRANCHES[user_id]
+        allowed_branches = (
+            MANAGER_ALLOWED_BRANCHES[user_id] if _resend_branch_restriction_active() else None
+        )
     else:
         return
 
@@ -596,7 +609,7 @@ async def resend_command(message: Message, command: CommandObject):
         # Admin ishlatsa — shu filialga tegishli hamma qabul qiluvchiga (qayta
         # eslatma). Filial rahbari ishlatsa — faqat o'ziga (adminlarga allaqachon
         # ko'rsatilgan kartalarni qayta-qayta yubormaslik uchun).
-        recipients = _recipients_for(row.get("branch", "")) if allowed_branches is None else [user_id]
+        recipients = _recipients_for(row.get("branch", "")) if is_admin else [user_id]
 
         for admin_id in recipients:
             try:
