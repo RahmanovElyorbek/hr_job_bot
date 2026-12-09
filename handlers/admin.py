@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import date, datetime
 
 from aiogram import Bot, F, Router
 from aiogram.filters import Command, CommandObject
@@ -33,11 +33,20 @@ AUTHORIZED_IDS = (
     | ({NORINKAPA_MANAGER_ID} if NORINKAPA_MANAGER_ID else set())
 )
 
-# Vaqtincha o'chirilgan: hozircha To'rtko'l arizalari ham asosiy adminlarga
-# boradi. Qayta yoqish uchun shu qatorni True ga o'zgartiring.
-TORTKOL_ROUTING_ENABLED = False
-
+# Har uchala filial uchun ham javoblar ADMIN_IDS'ga, HAM tegishli filial
+# rahbariga (sozlangan bo'lsa) boradi — biri ikkinchisini almashtirmaydi.
+TORTKOL_ROUTING_ENABLED = True
 NORINKAPA_ROUTING_ENABLED = True
+
+# Norinkapa filial rahbariga yo'naltirish faqat 1 oy davom etadi
+# (2026-12-09 dan 2027-01-08 gacha), shu sanadan keyin avtomatik to'xtaydi —
+# ADMIN_IDS baribir javoblarni olishda davom etadi.
+NORINKAPA_ROUTING_EXPIRES_ON = date(2027, 1, 8)
+
+
+def _norinkapa_routing_active() -> bool:
+    return NORINKAPA_ROUTING_ENABLED and date.today() <= NORINKAPA_ROUTING_EXPIRES_ON
+
 
 # candidate_id -> [(admin_id, message_id), ...] — "Qaror qabul qiling:"
 # xabarlarini kim(lar)ga yuborilgani (bitta admin qaror qilsa, qolganlarnikini
@@ -54,18 +63,12 @@ ACTION_TO_STATUS = {
 
 
 def _recipients_for(branch: str) -> list[int]:
-    if branch == "To'rtko'l" and TORTKOL_ROUTING_ENABLED and TORTKOL_MANAGER_ID:
-        return [TORTKOL_MANAGER_ID]
-    if branch == "Norinkapa" and NORINKAPA_ROUTING_ENABLED and NORINKAPA_MANAGER_ID:
-        return [NORINKAPA_MANAGER_ID]
-    if branch == "Farqi yo'q":
-        recipients = list(ADMIN_IDS)
-        if TORTKOL_ROUTING_ENABLED and TORTKOL_MANAGER_ID:
-            recipients.append(TORTKOL_MANAGER_ID)
-        if NORINKAPA_ROUTING_ENABLED and NORINKAPA_MANAGER_ID:
-            recipients.append(NORINKAPA_MANAGER_ID)
-        return recipients
-    return list(ADMIN_IDS)
+    recipients = list(ADMIN_IDS)
+    if branch in ("To'rtko'l", "Farqi yo'q") and TORTKOL_ROUTING_ENABLED and TORTKOL_MANAGER_ID:
+        recipients.append(TORTKOL_MANAGER_ID)
+    if branch in ("Norinkapa", "Farqi yo'q") and _norinkapa_routing_active() and NORINKAPA_MANAGER_ID:
+        recipients.append(NORINKAPA_MANAGER_ID)
+    return list(dict.fromkeys(recipients))
 
 
 def _sheet_link() -> str:
