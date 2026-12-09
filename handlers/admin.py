@@ -12,7 +12,7 @@ from aiogram.types import (
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config import ADMIN_IDS, SHEET_ID, TORTKOL_MANAGER_ID
+from config import ADMIN_IDS, NORINKAPA_MANAGER_ID, SHEET_ID, TORTKOL_MANAGER_ID
 from db.models import Candidate, CandidateStatus
 from db.session import async_session
 from questions import MINOR_AGE_RANGE, MINOR_SHIFT_LABEL, POSITIONS
@@ -27,11 +27,17 @@ from services.sheets import (
 logger = logging.getLogger(__name__)
 router = Router(name="admin")
 
-AUTHORIZED_IDS = set(ADMIN_IDS) | ({TORTKOL_MANAGER_ID} if TORTKOL_MANAGER_ID else set())
+AUTHORIZED_IDS = (
+    set(ADMIN_IDS)
+    | ({TORTKOL_MANAGER_ID} if TORTKOL_MANAGER_ID else set())
+    | ({NORINKAPA_MANAGER_ID} if NORINKAPA_MANAGER_ID else set())
+)
 
 # Vaqtincha o'chirilgan: hozircha To'rtko'l arizalari ham asosiy adminlarga
 # boradi. Qayta yoqish uchun shu qatorni True ga o'zgartiring.
 TORTKOL_ROUTING_ENABLED = False
+
+NORINKAPA_ROUTING_ENABLED = True
 
 # candidate_id -> [(admin_id, message_id), ...] — "Qaror qabul qiling:"
 # xabarlarini kim(lar)ga yuborilgani (bitta admin qaror qilsa, qolganlarnikini
@@ -48,14 +54,16 @@ ACTION_TO_STATUS = {
 
 
 def _recipients_for(branch: str) -> list[int]:
-    if not TORTKOL_ROUTING_ENABLED:
-        return list(ADMIN_IDS)
-    if branch == "To'rtko'l" and TORTKOL_MANAGER_ID:
+    if branch == "To'rtko'l" and TORTKOL_ROUTING_ENABLED and TORTKOL_MANAGER_ID:
         return [TORTKOL_MANAGER_ID]
+    if branch == "Norinkapa" and NORINKAPA_ROUTING_ENABLED and NORINKAPA_MANAGER_ID:
+        return [NORINKAPA_MANAGER_ID]
     if branch == "Farqi yo'q":
         recipients = list(ADMIN_IDS)
-        if TORTKOL_MANAGER_ID:
+        if TORTKOL_ROUTING_ENABLED and TORTKOL_MANAGER_ID:
             recipients.append(TORTKOL_MANAGER_ID)
+        if NORINKAPA_ROUTING_ENABLED and NORINKAPA_MANAGER_ID:
+            recipients.append(NORINKAPA_MANAGER_ID)
         return recipients
     return list(ADMIN_IDS)
 
