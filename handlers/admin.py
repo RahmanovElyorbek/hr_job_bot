@@ -401,6 +401,19 @@ def _row_to_candidate(row: dict) -> dict:
     }
 
 
+def _ai_result_from_row(row: dict) -> dict | None:
+    if not row.get("ai_percent"):
+        return None
+    red_flags = [s.strip() for s in row.get("ai_red_flags", "").split(";") if s.strip()]
+    return {
+        "total_percent": row.get("ai_percent", ""),
+        "verdict": row.get("ai_verdict", ""),
+        "summary": row.get("ai_summary", ""),
+        "red_flags": red_flags,
+        "strengths": [],
+    }
+
+
 async def _perform_rescore(bot: Bot, chat_id: int, message_id: int, row_number: int, fallback_text: str):
     try:
         await bot.edit_message_reply_markup(
@@ -520,6 +533,66 @@ async def rescore_command(message: Message, command: CommandObject):
 
     msg = await message.answer(f"⏳ Ballanmoqda... (#{row_number})")
     await _perform_rescore(message.bot, msg.chat.id, msg.message_id, row_number, f"Nomzod #{row_number}")
+
+
+@router.message(Command("resend"))
+async def resend_command(message: Message, command: CommandObject):
+    if message.from_user.id not in ADMIN_IDS:
+        return
+
+    args = (command.args or "").strip()
+    usage = "Foydalanish: /resend <qator_raqami> yoki /resend <boshlanish>-<tugash>"
+
+    if "-" in args:
+        start_str, _, end_str = args.partition("-")
+        start_str, end_str = start_str.strip(), end_str.strip()
+        if not (start_str.isdigit() and end_str.isdigit()):
+            await message.answer(usage)
+            return
+        start, end = int(start_str), int(end_str)
+    elif args.isdigit():
+        start = end = int(args)
+    else:
+        await message.answer(usage)
+        return
+
+    if end < start or end - start > 50:
+        await message.answer("Oraliq noto'g'ri yoki juda katta (maksimum 50 qator).")
+        return
+
+    sent_count = 0
+    skipped = []
+
+    for row_number in range(start, end + 1):
+        row = await get_candidate_row(row_number)
+        if not row.get("full_name"):
+            skipped.append(row_number)
+            continue
+
+        ai_result = _ai_result_from_row(row)
+        text = _build_summary_text(row_number, _row_to_candidate(row), ai_result)
+
+        status = row.get("status") or "new"
+        if status in DECIDED_STATUSES:
+            labels = {"invited": "✅ Taklif", "reserve": "📋 Zahira", "rejected": "❌ Rad"}
+            text += f"\n\n📌 Holat: {labels.get(status, status)}"
+
+        for admin_id in _recipients_for(row.get("branch", "")):
+            try:
+                await message.bot.send_message(admin_id, text)
+                if row.get("voice_file_id"):
+                    await message.bot.send_voice(admin_id, row["voice_file_id"])
+                if row.get("video_file_id"):
+                    await message.bot.send_video_note(admin_id, row["video_file_id"])
+            except Exception:
+                logger.exception(f"Qayta yuborishda xato: row={row_number}, admin_id={admin_id}")
+
+        sent_count += 1
+
+    result_lines = [f"✅ {sent_count} ta nomzod kartasi qayta yuborildi (#{start}–#{end})."]
+    if skipped:
+        result_lines.append(f"⚠️ Bo'sh/topilmagan qatorlar: {', '.join(map(str, skipped))}")
+    await message.answer("\n".join(result_lines))
 
 
 @router.message(Command("stats"))
