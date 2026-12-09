@@ -535,9 +535,20 @@ async def rescore_command(message: Message, command: CommandObject):
     await _perform_rescore(message.bot, msg.chat.id, msg.message_id, row_number, f"Nomzod #{row_number}")
 
 
+MANAGER_ALLOWED_BRANCHES = {
+    TORTKOL_MANAGER_ID: {"To'rtko'l", "Farqi yo'q"},
+    NORINKAPA_MANAGER_ID: {"Norinkapa", "Farqi yo'q"},
+}
+
+
 @router.message(Command("resend"))
 async def resend_command(message: Message, command: CommandObject):
-    if message.from_user.id not in ADMIN_IDS:
+    user_id = message.from_user.id
+    if user_id in ADMIN_IDS:
+        allowed_branches = None  # cheklovsiz, barcha qatorlarni ko'ra oladi
+    elif user_id in MANAGER_ALLOWED_BRANCHES:
+        allowed_branches = MANAGER_ALLOWED_BRANCHES[user_id]
+    else:
         return
 
     args = (command.args or "").strip()
@@ -562,11 +573,16 @@ async def resend_command(message: Message, command: CommandObject):
 
     sent_count = 0
     skipped = []
+    forbidden = []
 
     for row_number in range(start, end + 1):
         row = await get_candidate_row(row_number)
         if not row.get("full_name"):
             skipped.append(row_number)
+            continue
+
+        if allowed_branches is not None and row.get("branch") not in allowed_branches:
+            forbidden.append(row_number)
             continue
 
         ai_result = _ai_result_from_row(row)
@@ -577,7 +593,12 @@ async def resend_command(message: Message, command: CommandObject):
             labels = {"invited": "✅ Taklif", "reserve": "📋 Zahira", "rejected": "❌ Rad"}
             text += f"\n\n📌 Holat: {labels.get(status, status)}"
 
-        for admin_id in _recipients_for(row.get("branch", "")):
+        # Admin ishlatsa — shu filialga tegishli hamma qabul qiluvchiga (qayta
+        # eslatma). Filial rahbari ishlatsa — faqat o'ziga (adminlarga allaqachon
+        # ko'rsatilgan kartalarni qayta-qayta yubormaslik uchun).
+        recipients = _recipients_for(row.get("branch", "")) if allowed_branches is None else [user_id]
+
+        for admin_id in recipients:
             try:
                 await message.bot.send_message(admin_id, text)
                 if row.get("voice_file_id"):
@@ -592,6 +613,8 @@ async def resend_command(message: Message, command: CommandObject):
     result_lines = [f"✅ {sent_count} ta nomzod kartasi qayta yuborildi (#{start}–#{end})."]
     if skipped:
         result_lines.append(f"⚠️ Bo'sh/topilmagan qatorlar: {', '.join(map(str, skipped))}")
+    if forbidden:
+        result_lines.append(f"🔒 Sizning filialingizga tegishli emas: {', '.join(map(str, forbidden))}")
     await message.answer("\n".join(result_lines))
 
 
